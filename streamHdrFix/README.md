@@ -6,7 +6,8 @@ Windows HDR is enabled — **without turning HDR off**.
 ## What it does
 
 Discord has had proper HDR → SDR tone-mapping for screen shares for years, but it's
-locked behind hidden experiment flags. This plugin enables those experiments for you:
+locked behind hidden experiment flags. This plugin does no HDR processing of its own —
+it simply enables every HDR / streaming experiment for you:
 
 | Experiment | System | Setting |
 | --- | --- | --- |
@@ -30,3 +31,9 @@ on updates or reconnects. This plugin flips them on automatically and keeps them
 
 > If a future Discord update removes or renames one of these experiments, just edit the
 > `LEGACY_EXPERIMENTS` / `APEX_EXPERIMENTS` lists at the top of `index.ts`.
+
+## AI disclaimer
+
+This plugin was written with AI assistance. It's a small wrapper that only toggles
+Discord's own experiment flags — it contains no custom HDR-processing logic. Review
+`index.ts` if you want to verify exactly what it does.

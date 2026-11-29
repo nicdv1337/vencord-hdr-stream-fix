@@ -6,6 +6,8 @@ enabled — **without turning HDR off**.
 
 Discord already has proper HDR → SDR tone-mapping for screen shares; it's just hidden
 behind experiment flags. `StreamHdrFix` flips those flags on for you and keeps them on.
+It does **no HDR processing of its own** — it just automates enabling Discord's own
+built-in HDR / streaming experiments, so you don't have to dig through hidden menus.
 
 ---
 
@@ -61,7 +63,9 @@ a blown-out picture.
 ## The fix
 
 Discord has a built-in HDR → SDR tone-mapper, but it's gated behind hidden experiment
-flags. `StreamHdrFix` enables them:
+flags. You *can* flip these on by hand through Vencord's Experiments menu — this plugin
+just does it automatically, so you don't have to, and re-applies them if Discord resets
+them. It turns on **every experiment related to HDR and streaming**:
 
 | Experiment | Setting |
 | --- | --- |
@@ -88,6 +92,13 @@ longer blown out.
   `EXPERIMENT_OVERRIDE_BUCKET` (legacy) and `APEX_EXPERIMENT_OVERRIDE_CREATE` (apex)
   Flux actions to force the HDR experiments to their "Variant 1" treatment.
 - No native code, no PowerShell, no admin rights — it's a pure renderer-side override.
+
+## AI disclaimer
+
+This plugin and its documentation were written with AI assistance. It's a small wrapper
+that only toggles Discord's own experiment flags — it contains no custom HDR-processing
+logic. Review the source (`streamHdrFix/index.ts`) if you want to verify exactly what it
+does.
 
 ## License
 
