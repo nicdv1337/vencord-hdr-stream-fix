@@ -1,35 +1,32 @@
 # StreamHdrFix
 
 A Vencord plugin that fixes the washed-out / over-bright screen share you get when
-Windows HDR is enabled.
+Windows HDR is enabled — **without turning HDR off**.
 
 ## What it does
 
-Discord streams can only carry SDR. When Windows HDR is on, Discord grabs the bright
-HDR signal and encodes it as SDR without tone-mapping, so bright areas clip to white.
+Discord has had proper HDR → SDR tone-mapping for screen shares for years, but it's
+locked behind hidden experiment flags. This plugin enables those experiments for you:
 
-This plugin watches for you starting a screen share (Go Live or a call screen share),
-turns Windows HDR **off** for the duration of the stream, and turns it back **on** the
-moment you stop. Because Discord then captures plain SDR, your stream looks normal.
+| Experiment | System | Setting |
+| --- | --- | --- |
+| **Go Live HDR** (`2026-02-go-live-hdr`) | Apex | Variant 1 |
+| **HDR acc** — HDR accessibility setting (`2025-12-hdr-accessibility-setting`) | Apex | Variant 1 |
+| **HDR Screen Capture** (`2021-06_hdr_screen_capture`) | Legacy | Treatment 1 |
 
-## Why not "keep HDR on and convert"?
+With these on, Discord tone-maps the HDR capture itself, so HDR stays on and viewers
+get a normal picture. The plugin re-applies the overrides every time Discord starts or
+reconnects, so you never have to dig through the Experiments menu.
 
-That requires intercepting the actual captured frames, which is only possible on the
-Vesktop client (where plugins can hook `getDisplayMedia`). On the regular Discord
-desktop app the capture is native and a plugin can't touch it, so the reliable fix
-here is to toggle HDR off while streaming.
+## Why not just use the Experiments menu?
 
-## Settings
-
-- **Turn HDR off while streaming** — master switch (default on).
-- **Restore HDR when the stream ends** — default on.
-- **Show a notification when HDR is toggled** — default on.
-
-## Manual fallback
-
-If auto-detection ever misses a stream, run `/hdr` in any chat to flip HDR manually.
+You can — but the flags are hidden, and Discord sometimes resets experiment overrides
+on updates or reconnects. This plugin flips them on automatically and keeps them on.
 
 ## Requirements
 
-- Windows 10 (2004+) or Windows 11, with an HDR-capable display.
+- Windows (or any OS) with an HDR display, and HDR enabled in Windows.
 - A Vencord build that includes this plugin (see the install guide in the parent README).
+
+> If a future Discord update removes or renames one of these experiments, just edit the
+> `LEGACY_EXPERIMENTS` / `APEX_EXPERIMENTS` lists at the top of `index.ts`.

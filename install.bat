@@ -6,7 +6,7 @@ cd /d "%~dp0"
 echo.
 echo  ==================================================
 echo   StreamHdrFix - Vencord plugin installer
-echo   Auto-disables Windows HDR while you stream
+echo   Enables Discord's HDR tone-mapping experiments
 echo  ==================================================
 echo.
 

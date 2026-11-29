@@ -4,109 +4,75 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { definePluginSettings } from "@api/Settings";
 import { Logger } from "@utils/Logger";
-import definePlugin, { OptionType, PluginNative } from "@utils/types";
-import { UserStore, showToast } from "@webpack/common";
-
-const Native = VencordNative.pluginHelpers.StreamHdrFix as PluginNative<typeof import("./native")>;
+import definePlugin from "@utils/types";
+import { FluxDispatcher } from "@webpack/common";
 
 const logger = new Logger("StreamHdrFix");
 
-const settings = definePluginSettings({
-    autoDisable: {
-        type: OptionType.BOOLEAN,
-        description: "Turn Windows HDR off while you are streaming, then back on when you stop.",
-        default: true
-    },
-    restoreOnEnd: {
-        type: OptionType.BOOLEAN,
-        description: "Restore HDR automatically when the stream ends.",
-        default: true
-    },
-    showToasts: {
-        type: OptionType.BOOLEAN,
-        description: "Show a notification when HDR is toggled.",
-        default: true
-    }
-});
+/*
+ * Discord has had proper HDR -> SDR tone-mapping for screen shares for years, but it
+ * ships behind hidden experiment flags. Enabling them makes Discord tone-map the HDR
+ * capture itself, so HDR stays ON and viewers get a normal picture instead of a
+ * washed-out / blown-out stream.
+ *
+ * Discord uses two experiment systems:
+ *  - legacy "user" experiments  -> override via EXPERIMENT_OVERRIDE_BUCKET
+ *  - new "apex" experiments     -> override via APEX_EXPERIMENT_OVERRIDE_CREATE
+ */
 
-// Screen-share stream keys for the current user that we are currently handling.
-const activeStreams = new Set<string>();
+// Legacy experiments: { id, bucket }  (bucket 1 = Treatment/Variant 1)
+const LEGACY_EXPERIMENTS = [
+    { id: "2021-06_hdr_screen_capture", bucket: 1 }, // HDR Screen Capture (older, may be retired)
+] as const;
 
-function notify(text: string, error = false) {
-    if (!settings.store.showToasts) return;
-    showToast({ text: `StreamHdrFix: ${text}`, variant: error ? "critical" : "success" } as any);
-}
+// Apex experiments: { name, variantId }  (variantId 1 = Variant 1)
+const APEX_EXPERIMENTS = [
+    { name: "2026-02-go-live-hdr", variantId: 1 },              // Go Live HDR
+    { name: "2025-12-hdr-accessibility-setting", variantId: 1 }, // HDR acc (HDR accessibility setting)
+] as const;
 
-async function onStreamChange(streamKey: string, starting: boolean) {
-    if (!settings.store.autoDisable) return;
-    if (typeof streamKey !== "string") return;
-    if (!streamKey.endsWith(UserStore.getCurrentUser().id)) return;
-    if (streamKey.startsWith("camera:")) return; // ignore webcam, only screen shares
-
-    if (starting) {
-        if (activeStreams.has(streamKey)) return;
-        activeStreams.add(streamKey);
-        if (activeStreams.size !== 1) return;
+function applyOverrides(enabled: boolean) {
+    for (const exp of LEGACY_EXPERIMENTS) {
         try {
-            const { disabled } = await Native.disableForStream();
-            if (disabled.length) notify(`HDR off (${disabled.join(", ")}) so your stream looks normal`);
+            FluxDispatcher.dispatch({
+                type: "EXPERIMENT_OVERRIDE_BUCKET",
+                experimentId: exp.id,
+                experimentBucket: enabled ? exp.bucket : -1,
+            });
         } catch (e) {
-            logger.error("Failed to turn HDR off", e);
-            notify("Couldn't turn HDR off — check console", true);
+            logger.error("Failed to override experiment", exp.id, e);
         }
-    } else {
-        if (!activeStreams.delete(streamKey)) return;
-        if (activeStreams.size !== 0 || !settings.store.restoreOnEnd) return;
+    }
+
+    for (const exp of APEX_EXPERIMENTS) {
         try {
-            const { restored } = await Native.restoreHdr();
-            if (restored.length) notify(`HDR restored (${restored.join(", ")})`);
+            FluxDispatcher.dispatch({
+                type: "APEX_EXPERIMENT_OVERRIDE_CREATE",
+                experimentName: exp.name,
+                variantId: enabled ? exp.variantId : -1,
+            });
         } catch (e) {
-            logger.error("Failed to restore HDR", e);
-            notify("Couldn't restore HDR — check console", true);
+            logger.error("Failed to override apex experiment", exp.name, e);
         }
     }
 }
 
 export default definePlugin({
     name: "StreamHdrFix",
-    description: "Fixes washed-out / over-bright streams caused by Windows HDR by turning HDR off while you stream and back on when you stop.",
+    description: "Enables Discord's hidden HDR tone-mapping experiments so your screen share isn't washed out or blown out — without turning Windows HDR off.",
     authors: [{ name: "nicdv", id: 0n }],
-    settings,
 
-    flux: {
-        STREAM_CREATE: d => void onStreamChange(d.streamKey, true),
-        STREAM_DELETE: d => void onStreamChange(d.streamKey, false)
-    },
-
-    commands: [
-        {
-            name: "hdr",
-            description: "Manually toggle Windows HDR (fallback if auto-detect misses a stream)",
-            execute: async () => {
-                try {
-                    const { on, changed } = await Native.toggleHdr();
-                    if (!changed.length) return { content: "No HDR-capable monitors found." };
-                    return { content: on ? `HDR turned ON (${changed.join(", ")})` : `HDR turned OFF (${changed.join(", ")})` };
-                } catch (e) {
-                    logger.error("Manual HDR toggle failed", e);
-                    return { content: "HDR toggle failed — see console (Ctrl+Shift+I)." };
-                }
-            }
-        }
-    ],
-
-    async start() {
-        activeStreams.clear();
-        // Recover from a crash/reload that left HDR off mid-stream.
-        Native.restoreHdr().catch(() => { });
-        // Compile the native helper once in the background so the first stream is instant.
-        Native.warmup().catch(() => { });
+    start() {
+        applyOverrides(true);
     },
 
     stop() {
-        activeStreams.clear();
-        Native.restoreHdr().catch(() => { });
-    }
+        applyOverrides(false);
+    },
+
+    // Experiment assignments can be reset when Discord reconnects, so re-apply there.
+    flux: {
+        CONNECTION_OPEN: () => applyOverrides(true),
+    },
 });

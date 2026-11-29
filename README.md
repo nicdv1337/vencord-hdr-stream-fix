@@ -2,15 +2,14 @@
 
 A [Vencord](https://vencord.dev) plugin that fixes the **"my stream is super bright /
 white / washed out"** problem you get when streaming on Discord while Windows HDR is
-enabled.
+enabled — **without turning HDR off**.
 
-`StreamHdrFix` automatically turns Windows HDR **off** when you start a screen share
-and back **on** when you stop — so Discord captures normal SDR and your stream looks
-the way it should.
+Discord already has proper HDR → SDR tone-mapping for screen shares; it's just hidden
+behind experiment flags. `StreamHdrFix` flips those flags on for you and keeps them on.
 
 ---
 
-## ⚡ Quick start (recommended)
+## ⚡ Quick start
 
 1. Double-click **`install.bat`**.
 
@@ -21,7 +20,7 @@ plugin in, builds it, and opens the Vencord installer.
 3. Restart Discord, then enable **Settings → Vencord → Plugins → StreamHdrFix**.
 
 > First run takes a few minutes (cloning + building Vencord). Re-running later is
-> fast and safe — it just refreshes the plugin and rebuilds.
+> fast and safe.
 
 ---
 
@@ -50,61 +49,45 @@ plugin in, builds it, and opens the Vencord installer.
 
 5. Restart Discord and enable **StreamHdrFix** in Vencord → Plugins.
 
-> After adding or changing `native.ts`, fully quit Discord (not just Ctrl+R) and
-> reopen so the native helper loads.
-
 ---
 
 ## The problem
 
 Windows HDR sends a much brighter, wide-gamut signal to your monitor. Discord's screen
 share can only stream SDR, but when HDR is on it captures the HDR signal and encodes it
-as SDR *without* tone-mapping — so anything bright clips to pure white and your friends
-see a blown-out picture.
+as SDR *without* tone-mapping — so bright areas clip to pure white and your friends see
+a blown-out picture.
 
 ## The fix
 
-`StreamHdrFix` listens for you starting a screen share (Go Live or a call share) and:
+Discord has a built-in HDR → SDR tone-mapper, but it's gated behind hidden experiment
+flags. `StreamHdrFix` enables them:
 
-1. Turns Windows HDR **off**.
-2. Restores HDR **on** when you stop.
+| Experiment | Setting |
+| --- | --- |
+| **Go Live HDR** | Variant 1 |
+| **HDR acc** (HDR accessibility setting) | Variant 1 |
+| **HDR Screen Capture** | Treatment 1 |
 
-It uses the Windows DisplayConfig API (the same one the Settings app uses), needs no
-admin rights, and works per-monitor.
+The plugin re-applies these overrides every time Discord starts or reconnects, so HDR
+stays on and the stream looks right.
 
-> **Why not "keep HDR on and convert"?** Properly re-toning HDR → SDR requires
-> intercepting the captured frames, which is only possible on the **Vesktop** client.
-> On the regular Discord desktop app the capture is native and plugins can't touch it,
-> so toggling HDR off is the correct, reliable fix here.
-
----
+> These are unreleased Discord experiments. They've worked for years but aren't an
+> official setting — if a Discord update removes or renames one, the plugin can be
+> updated (the lists live at the top of `index.ts`).
 
 ## Usage
 
-- Just start streaming. HDR turns off automatically (you'll see a toast) and comes
-  back when you stop.
-- Manual fallback: run `/hdr` in any chat to flip HDR by hand.
-- Settings: Settings → Vencord → Plugins → StreamHdrFix.
-
-## Notes & limitations
-
-- **Your monitor drops to SDR while you stream** — that's the point; HDR can't reach
-  Discord anyway. It comes back automatically when you stop.
-- **First use compiles a tiny helper** once in the background; after that it's instant.
-- **Exclusive-fullscreen HDR games** may briefly flicker/drop to SDR when the toggle
-  fires (same as pressing Win+Alt+B). Borderless/windowed games switch smoothly.
-- **Multiple monitors:** HDR is toggled on every HDR-capable monitor (a plugin can't
-  reliably tell which one you're sharing on the regular Discord app).
+Just enable the plugin. That's it — the overrides apply automatically on launch and on
+reconnect. To verify, start a screen share and check that the preview/stream is no
+longer blown out.
 
 ## How it works
 
-- `streamHdrFix/index.ts` (renderer) — listens to Discord's `STREAM_CREATE` /
-  `STREAM_DELETE` events (filtered to your screen shares, ignoring the webcam) and
-  calls the native side.
-- `streamHdrFix/native.ts` (main process) — runs a small C# helper via PowerShell that
-  reads/sets HDR through the Win32 `DisplayConfigGetDeviceInfo` /
-  `DisplayConfigSetDeviceInfo` API, saving and restoring the original state on stream
-  end or app quit.
+- `streamHdrFix/index.ts` — on start (and on reconnect), dispatches Discord's
+  `EXPERIMENT_OVERRIDE_BUCKET` (legacy) and `APEX_EXPERIMENT_OVERRIDE_CREATE` (apex)
+  Flux actions to force the HDR experiments to their "Variant 1" treatment.
+- No native code, no PowerShell, no admin rights — it's a pure renderer-side override.
 
 ## License
 
