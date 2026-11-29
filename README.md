@@ -1,113 +1,111 @@
-# HDR Discord Stream Fix (Vencord plugin)
+# HDR Discord Stream Fix
 
-Fixes the "my stream is super bright / white / washed out" problem you get when
-streaming on Discord while Windows HDR is enabled.
+A [Vencord](https://vencord.dev) plugin that fixes the **"my stream is super bright /
+white / washed out"** problem you get when streaming on Discord while Windows HDR is
+enabled.
+
+`StreamHdrFix` automatically turns Windows HDR **off** when you start a screen share
+and back **on** when you stop — so Discord captures normal SDR and your stream looks
+the way it should.
+
+---
+
+## ⚡ Quick start (recommended)
+
+1. Double-click **`install.bat`**.
+
+The script checks that git / Node.js / pnpm are installed, clones Vencord, copies this
+plugin in, builds it, and opens the Vencord installer.
+
+2. In the installer window, select your Discord install and click **Install**.
+3. Restart Discord, then enable **Settings → Vencord → Plugins → StreamHdrFix**.
+
+> First run takes a few minutes (cloning + building Vencord). Re-running later is
+> fast and safe — it just refreshes the plugin and rebuilds.
+
+---
+
+## Manual install (advanced / already have a Vencord build)
+
+1. Install [git](https://git-scm.com/downloads), [Node.js](https://nodejs.org), and
+   [pnpm](https://pnpm.io/installation).
+
+2. Get Vencord (skip if you already have it):
+
+   ```
+   git clone https://github.com/Vendicated/Vencord
+   cd Vencord
+   pnpm install --frozen-lockfile
+   ```
+
+3. Copy the `streamHdrFix` folder into `Vencord/src/userplugins/` (create
+   `userplugins` if it doesn't exist).
+
+4. Build and patch Discord:
+
+   ```
+   pnpm build
+   pnpm inject
+   ```
+
+5. Restart Discord and enable **StreamHdrFix** in Vencord → Plugins.
+
+> After adding or changing `native.ts`, fully quit Discord (not just Ctrl+R) and
+> reopen so the native helper loads.
+
+---
 
 ## The problem
 
-Windows HDR sends a much brighter, wide-gamut signal to your monitor. Discord's
-screen share can only stream SDR, but when HDR is on it captures the HDR signal and
-encodes it as SDR *without* tone-mapping — so anything bright clips to pure white and
-your friends see a blown-out picture.
+Windows HDR sends a much brighter, wide-gamut signal to your monitor. Discord's screen
+share can only stream SDR, but when HDR is on it captures the HDR signal and encodes it
+as SDR *without* tone-mapping — so anything bright clips to pure white and your friends
+see a blown-out picture.
 
-## The fix (what this plugin does)
+## The fix
 
-This plugin automatically:
+`StreamHdrFix` listens for you starting a screen share (Go Live or a call share) and:
 
-1. Detects when **you** start a screen share (Go Live or a call share).
-2. Turns Windows HDR **off**.
-3. Restores HDR **on** when you stop.
+1. Turns Windows HDR **off**.
+2. Restores HDR **on** when you stop.
 
-Discord then captures normal SDR, so the stream looks the way it should. It uses the
-Windows DisplayConfig API (the same thing the Settings app uses), so no admin rights
-are needed and it works per-monitor.
+It uses the Windows DisplayConfig API (the same one the Settings app uses), needs no
+admin rights, and works per-monitor.
 
 > **Why not "keep HDR on and convert"?** Properly re-toning HDR → SDR requires
 > intercepting the captured frames, which is only possible on the **Vesktop** client.
 > On the regular Discord desktop app the capture is native and plugins can't touch it,
 > so toggling HDR off is the correct, reliable fix here.
 
-## Installation
-
-This is a **custom Vencord plugin**, so you need a source build of Vencord. If you
-already have one, skip to step 3.
-
-1. **Install the prerequisites** — [git](https://git-scm.com/downloads),
-   [Node.js](https://nodejs.org/en/download/), and [pnpm](https://pnpm.io/installation).
-   Verify with:
-
-   ```
-   git --version
-   node --version
-   pnpm --version
-   ```
-
-2. **Clone Vencord** into a folder you'll remember:
-
-   ```
-   cd Documents
-   git clone https://github.com/Vendicated/Vencord
-   cd Vencord
-   pnpm install --frozen-lockfile
-   ```
-
-3. **Copy the plugin in.** Create `src/userplugins` if it doesn't exist, then copy the
-   `streamHdrFix` folder from this project into it:
-
-   ```
-   Vencord/src/userplugins/streamHdrFix/index.ts
-   Vencord/src/userplugins/streamHdrFix/native.ts
-   Vencord/src/userplugins/streamHdrFix/README.md
-   ```
-
-   (On Windows Explorer: open `Vencord\src`, make a `userplugins` folder, and drop the
-   whole `streamHdrFix` folder inside.)
-
-4. **Build Vencord:**
-
-   ```
-   cd Documents/Vencord
-   pnpm build
-   ```
-
-5. **Patch your Discord install:**
-
-   ```
-   pnpm inject
-   ```
-
-   Pick the Discord install you use and patch it. Restart Discord.
-
-6. **Enable it:** Settings → Vencord → Plugins → search **StreamHdrFix** → toggle it on.
-
-> After adding or changing `native.ts`, fully quit Discord (not just Ctrl+R) and reopen
-> it so the native helper loads.
+---
 
 ## Usage
 
-- Start streaming. HDR turns off automatically (you'll see a toast). Stop streaming and
-  it turns back on.
-- If you ever need to toggle it by hand, run `/hdr` in any chat.
-- Settings are under Settings → Vencord → Plugins → StreamHdrFix.
+- Just start streaming. HDR turns off automatically (you'll see a toast) and comes
+  back when you stop.
+- Manual fallback: run `/hdr` in any chat to flip HDR by hand.
+- Settings: Settings → Vencord → Plugins → StreamHdrFix.
 
 ## Notes & limitations
 
-- **Your own monitor loses HDR while you stream.** That's the point — you can't send
-  HDR to Discord anyway, so during a stream everything is SDR. It comes back when you
-  stop.
-- **First run takes a moment.** The plugin compiles a small C# helper the first time
-  it's used (cached afterward). It pre-compiles in the background on plugin start, so
-  the first stream should already be instant.
-- **Fullscreen exclusive HDR games** may briefly flicker or drop to SDR when the toggle
+- **Your monitor drops to SDR while you stream** — that's the point; HDR can't reach
+  Discord anyway. It comes back automatically when you stop.
+- **First use compiles a tiny helper** once in the background; after that it's instant.
+- **Exclusive-fullscreen HDR games** may briefly flicker/drop to SDR when the toggle
   fires (same as pressing Win+Alt+B). Borderless/windowed games switch smoothly.
-- **Multiple monitors:** HDR is toggled on every HDR-capable monitor, since a plugin
-  can't reliably tell which one you're sharing on the regular Discord app.
+- **Multiple monitors:** HDR is toggled on every HDR-capable monitor (a plugin can't
+  reliably tell which one you're sharing on the regular Discord app).
 
 ## How it works
 
-- `index.ts` (renderer): listens to Discord's `STREAM_CREATE` / `STREAM_DELETE` flux
-  events (filtered to the current user and to screen shares, ignoring the webcam) and
+- `streamHdrFix/index.ts` (renderer) — listens to Discord's `STREAM_CREATE` /
+  `STREAM_DELETE` events (filtered to your screen shares, ignoring the webcam) and
   calls the native side.
-- `native.ts` (main process): runs a small C# helper via PowerShell that reads and
-  sets HDR through the Win32 `DisplayConfigGetDeviceInfo` / `DisplayConfigSetDeviceInfo`
-  API, saving the original state and restoring it on stream end or app quit.
+- `streamHdrFix/native.ts` (main process) — runs a small C# helper via PowerShell that
+  reads/sets HDR through the Win32 `DisplayConfigGetDeviceInfo` /
+  `DisplayConfigSetDeviceInfo` API, saving and restoring the original state on stream
+  end or app quit.
+
+## License
+
+[GPL-3.0-or-later](LICENSE) — same as Vencord.
